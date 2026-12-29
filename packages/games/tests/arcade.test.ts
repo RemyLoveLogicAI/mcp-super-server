@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WorldEventAppended } from "@mss/core/events/world";
@@ -47,8 +47,13 @@ afterAll(() => server.close());
 
 const ctx = { actor: "claude", surface: "mcp" };
 
+// These checks depend on game folders that only exist on the maintainer's Mac.
+// Skip them cleanly where the folders are absent (CI, Linux); they still run where present.
+const hasDungeonMaster = existsSync(join(homedir(), "ai-dungeon-master", "d20_rules.py"));
+const hasMoaGame = existsSync("/Users/lovelogic/Documents/MoA Game/app/page.tsx");
+
 describe("arcade registry", () => {
-  it("hosts every game with core-valid, MCP-safe tool descriptors", () => {
+  it.skipIf(!hasDungeonMaster)("hosts every game with core-valid, MCP-safe tool descriptors", () => {
     const a = createDefaultArcade(new MemoryApprovalStore(), url);
     expect(a.listGames().map(g => `${g.id}:${g.status}`)).toEqual([
       "continuum:live",
@@ -75,7 +80,7 @@ describe("arcade registry", () => {
     const bad = { ...createLedgermonGame(), id: "other" };
     expect(() => new Arcade().register(bad)).toThrow(/namespaced/);
   });
-  it("reports honest health for discovered filesystem games", async () => {
+  it.skipIf(!hasMoaGame)("reports honest health for discovered filesystem games", async () => {
     const a = createDefaultArcade(new MemoryApprovalStore(), url);
     const moa = a.listGames().find(g => g.id === "moa-flappy")!;
     expect(moa).toBeDefined();
@@ -83,7 +88,7 @@ describe("arcade registry", () => {
     expect(h.ok).toBe(true);
     expect(h.detail).toContain("MoA Game");
   });
-  it("fails verification honestly when discovered games have no tool", async () => {
+  it.skipIf(!hasDungeonMaster)("fails verification honestly when discovered games have no tool", async () => {
     const child = spawn(join(import.meta.dirname, "../bin/mss"), ["verify"], {
       env: { ...process.env, CONTINUUM_URL: url, MSS_HOME: mkdtempSync(join(tmpdir(), "mss-verify-")) },
     });
