@@ -20,6 +20,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { MCPSuperServer, createMCPServer } from "./server.js";
 import { createDefaultArcade, FileApprovalStore } from "@mss/games";
 import { createMetricsRegistry, Timer } from "./metrics/index.js";
+import { evaluateAuthStartup } from "./auth-config.js";
 
 // ─── Configuration ─────────────────────────────────────────────────────────────
 
@@ -90,7 +91,11 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 function validateAuth(req: IncomingMessage): boolean {
-  if (!API_SECRET) return true; // Auth disabled if no secret configured
+  if (!API_SECRET) {
+    // No secret configured. Startup refuses to run in production without one
+    // (see evaluateAuthStartup); deny here too so production never fails open.
+    return process.env.NODE_ENV !== "production";
+  }
 
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) return false;
@@ -407,6 +412,16 @@ const httpServer = createServer(async (req, res) => {
 });
 
 // ─── Server Startup ────────────────────────────────────────────────────────────
+
+// Fail closed: in production, refuse to start without a strong MCP_API_SECRET.
+const authStartup = evaluateAuthStartup(API_SECRET, process.env.NODE_ENV);
+if (authStartup.action === "exit") {
+  console.error(authStartup.message);
+  process.exit(1);
+}
+if (authStartup.action === "warn") {
+  console.warn(authStartup.message);
+}
 
 httpServer.listen(PORT, () => {
   console.log(`

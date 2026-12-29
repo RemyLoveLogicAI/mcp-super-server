@@ -1,4 +1,36 @@
-import { ToolGate, GateContext, GateResult, ToolDescriptor } from "@mss/core/contracts";
+/**
+ * Gate types used by this experimental gate.
+ *
+ * @mss/core/contracts does not define these. The core gate contracts live in
+ * @mss/core/policies/gates, but they describe function gates
+ * (ToolGate = (ctx) => ToolGateDecision) with a different context shape, so
+ * they cannot be reused here. These local definitions describe the
+ * class-based gate this file implements.
+ */
+export interface GateContext {
+  /** Payload of the invocation being evaluated. */
+  input: Record<string, unknown> & {
+    audio_buffer?: string;
+    video_frame?: string;
+    logic_complexity?: number;
+  };
+  /** Whether the caller asked for architect-mode strictness. */
+  architect_mode?: boolean;
+}
+
+export interface GateResult {
+  decision: "allow" | "deny" | "require_human";
+  reason?: { code: string; gate: string; reason?: string };
+}
+
+export interface ToolDescriptor {
+  tool_id?: string;
+  [key: string]: unknown;
+}
+
+export interface ToolGate {
+  evaluate(ctx: GateContext, tool: ToolDescriptor): Promise<GateResult>;
+}
 import { SideEffectClass } from "@mss/core/policies";
 
 /**
@@ -44,7 +76,7 @@ export class NaughtyOSGate implements ToolGate {
     return { decision: "allow" };
   }
 
-  private validateMultimodalSync(input: any): boolean {
+  private validateMultimodalSync(input: GateContext["input"]): boolean {
     // Logic: check base64 lengths or metadata for 160ms/25fps alignment
     return true; // Simplified for the v0.1 draft
   }

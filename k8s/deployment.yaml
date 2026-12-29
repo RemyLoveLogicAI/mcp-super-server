@@ -30,6 +30,13 @@ spec:
                 secretKeyRef:
                   name: mcp-secrets
                   key: supabase-service-key
+            - name: NODE_ENV
+              value: "production"
+            - name: MCP_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-secrets
+                  key: mcp-api-secret
           livenessProbe:
             httpGet:
               path: /health
